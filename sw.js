@@ -3,7 +3,7 @@
 //  - 圖示、字型：先用快取、背景更新
 //  - 地點照片（googleusercontent）：先用快取，出國沒網路也看得到
 //  - 同步接口（script.google.com，POST）不經過這裡
-const CACHE = "travel-202612091339", IMG = "travel-img";
+const CACHE = "travel-202612091343", IMG = "travel-img";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE)

@@ -201,9 +201,11 @@ input[type=date],input[type=time]{display:block;text-align:left}
 .pwcard img{width:84px;height:84px;object-fit:cover;border-radius:12px;flex:none;background:var(--soft)}
 .pwinfo{min-width:0;flex:1;font-size:13px}
 .pwbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.res{display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:9px 12px;margin:8px 0 0}
+.res{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1.5px solid var(--ink);background:var(--card);border-radius:14px;padding:9px 10px 9px 12px;margin:8px 0 0}
+.res span{flex:1;min-width:0}
 .res b{font-weight:400;font-size:15px;display:block}
 .res small{color:var(--muted);font-size:12px}
+.res em{font-style:normal;flex:none;background:var(--yellow);border-radius:999px;padding:4px 12px;font-size:13px}
 
 /* 底部導覽、彈出層、提示 */
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(528px,calc(100% - 24px));background:var(--card);border-radius:999px;display:flex;padding:6px;box-shadow:0 6px 24px rgba(60,50,30,.14);z-index:20}
@@ -232,7 +234,7 @@ nav.tabs svg{width:22px;height:22px}
 <div id="toast"></div>
 <script>
 "use strict";
-const VERSION = "202612091339", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
+const VERSION = "202612091343", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
 const KEY = "travel-v1";
 const TABS = ["計畫", "行程", "住宿", "花費", "排期", "清單", "地點", "代辦", "行李"];
 const DEMO = location.hash === "#demo";
@@ -820,6 +822,7 @@ function saveCost(bg, a) {
 /* Google 地點搜尋小工具 */
 let PW = null, PWR = [];
 function placeWidget(r) {
+  PWR = [];
   PW = {placeId: r.placeId || "", 地址: r.地址 || "", 地圖連結: r.地圖連結 || "", 照片: r.照片 || "", 緯度: r.緯度 || "", 經度: r.經度 || "", idx: 0};
   return `<div class="pw" id="pw">${pwInner()}</div>`;
 }
@@ -831,6 +834,14 @@ function pwInner() {
     <div class="pwbtns">${PW.地圖連結 ? `<a class="btn sm" href="${esc(PW.地圖連結)}" target="_blank" rel="noopener">開地圖</a>` : ""}${PW.placeId ? `<button type="button" class="btn sm" data-act="pwPhoto">換一張照片</button>` : ""}<button type="button" class="btn sm" data-act="pwClear">重新搜尋</button></div></div></div><div id="pwRes"></div>`;
 }
 function pwRefresh() { const el = $("#pw"); if (el) el.innerHTML = pwInner(); }
+function resBtn(p, i) {
+  return `<button type="button" class="res" data-act="pwPick" data-i="${i}"><span><b>${esc(p.name)}</b><small>${esc([p.kind, p.address].filter(Boolean).join(" · "))}</small></span><em>選擇</em></button>`;
+}
+/** 搜尋過但沒選結果就按儲存：先確認 */
+function pwUnpickedOk() {
+  if (PW && !PW.placeId && PWR.length && $("#pwRes .res")) return confirm("還沒點選搜尋結果（不會帶入照片和地址），要直接存名稱嗎？");
+  return true;
+}
 function pwFields() { return {placeId: PW.placeId, 地址: PW.地址, 地圖連結: PW.地圖連結, 照片: PW.照片}; }
 
 /* 旅程表單 */
@@ -899,6 +910,7 @@ function itemForm(id, preset = {}) {
     onSave: bg => {
       const name = gv(bg, "名稱");
       if (!name) { toast("請填名稱"); return false; }
+      if (!pwUnpickedOk()) return false;
       const tid = pickTrip ? gv(bg, "trip") : tripId;
       const type = gc(bg, "類型") || "其他", date = gv(bg, "日期");
       const nid = id || uid();
@@ -942,6 +954,7 @@ function hotelForm(id, preset = {}) {
     onSave: bg => {
       const name = gv(bg, "名稱"), a = gv(bg, "入住日"), b = gv(bg, "退房日");
       if (!name) { toast("請填酒店名稱"); return false; }
+      if (!pwUnpickedOk()) return false;
       if (a && b && b < a) { toast("退房日早於入住日"); return false; }
       const tid = pickTrip ? gv(bg, "trip") : tripId, nid = id || uid();
       put("住宿", Object.assign({id: nid, 計畫id: tid, 入住日: a, 退房日: b, 名稱: name, 狀態: gc(bg, "狀態"), 備註: gv(bg, "備註")}, pwFields()));
@@ -1013,6 +1026,7 @@ function placeForm(id, preset = {}) {
     onSave: bg => {
       const name = gv(bg, "名稱");
       if (!name) { toast("請填名稱"); return false; }
+      if (!pwUnpickedOk()) return false;
       let lid = gv(bg, "清單");
       if (lid === "__new") {
         const ln = gv(bg, "新清單");
@@ -1344,13 +1358,13 @@ const ACT = {
     try {
       const j = await api(isUrl ? {action: "placeUrl", url: q} : {action: "place", q});
       PWR = j.places || [];
-      if (isUrl && PWR.length) {                 // 貼網址：直接選第一筆，其他結果留在下面可以換
+      if ((isUrl || PWR.length === 1) && PWR.length) {   // 貼網址或只有一筆：直接選第一筆，其他結果留在下面可以換
         await ACT.pwPick({i: "0"});
         const more = PWR.slice(1);
-        if (more.length) $("#pwRes").insertAdjacentHTML("beforeend", `<div class="hint">不是這個？</div>` + more.map((p, i) => `<button type="button" class="res" data-act="pwPick" data-i="${i + 1}"><b>${esc(p.name)}</b><small>${esc([p.kind, p.address].filter(Boolean).join(" · "))}</small></button>`).join(""));
+        if (more.length) $("#pwRes").insertAdjacentHTML("beforeend", `<div class="hint">不是這個？</div>` + more.map((p, i) => resBtn(p, i + 1)).join(""));
         return;
       }
-      res.innerHTML = PWR.length ? PWR.map((p, i) => `<button type="button" class="res" data-act="pwPick" data-i="${i}"><b>${esc(p.name)}</b><small>${esc([p.kind, p.address].filter(Boolean).join(" · "))}</small></button>`).join("")
+      res.innerHTML = PWR.length ? `<div class="hint">點選正確的地點：</div>` + PWR.map((p, i) => resBtn(p, i)).join("")
         : `<div class="hint">找不到。換個關鍵字（可以加城市名），或在 Google 地圖按「分享 → 複製連結」把網址貼到名稱欄。</div>`;
     } catch (e) {
       const old = /不認得的動作/.test(e.message);
