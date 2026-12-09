@@ -83,7 +83,8 @@ header.top h1{font-size:25px;margin:0;font-weight:400;flex:1;letter-spacing:.02e
 
 /* 行程 */
 .day{margin:0 0 4px;min-height:20px}
-.day-h{display:flex;align-items:baseline;gap:8px;margin:16px 2px 8px}
+.day-h{display:flex;align-items:baseline;gap:8px;margin:16px 2px 8px;cursor:pointer;flex-wrap:wrap}
+.dtitle{font-size:16px;color:var(--ink);min-width:0}
 .dayn{background:var(--ink);color:#fff;border-radius:999px;padding:1px 10px;font-size:13px}
 .dayd{font-size:16px}
 .item{display:flex;gap:10px;background:var(--card);border-radius:16px;padding:9px 10px;margin:0 0 6px;cursor:pointer;align-items:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;position:relative}
@@ -127,10 +128,12 @@ body.dragmode{overflow:hidden;touch-action:none}
 .shot h1{font-size:28px;font-weight:400;margin:6px 0 2px}
 .shot .sday{background:var(--card);border-radius:18px;padding:12px 14px;margin:12px 0 0}
 .shot .sdh{display:flex;gap:8px;align-items:baseline;margin-bottom:6px}
-.shot .sit{display:flex;gap:10px;padding:5px 0;border-top:1px dashed var(--line);font-size:14.5px;line-height:1.4}
+.shot .sit{display:flex;gap:10px;padding:6px 0;border-top:1px dashed var(--line);font-size:14.5px;line-height:1.4;align-items:center}
 .shot .sit:first-of-type{border-top:0}
-.shot .st{width:86px;flex:none;color:var(--ink2);font-size:13px;padding-top:1px}
+.shot .st{width:86px;flex:none;color:var(--ink2);font-size:13px}
+.shot .sn{flex:1;min-width:0}
 .shot .sn small{display:block;color:var(--muted);font-size:12px}
+.shot .sim{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none}
 .shot .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:16px}
 
 /* 花費 */
@@ -159,13 +162,17 @@ body.dragmode{overflow:hidden;touch-action:none}
 
 /* 清單 */
 .inote{font-size:13px;color:var(--ink2);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
-.pcard{background:var(--card);border-radius:var(--r);overflow:hidden;margin:0 0 12px}
-.pcard img.ph{width:100%;height:170px;object-fit:cover;display:block;background:var(--soft)}
-.pcard .pb{padding:12px 14px;cursor:pointer}
-.pcard .pt{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.pcard .pn{font-size:17px;line-height:1.35}
-.pcard .pa{font-size:13px;color:var(--muted);margin-top:2px}
-.pcard .pacts{display:flex;gap:8px;padding:0 14px 12px}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pcard{background:var(--card);border-radius:18px;overflow:hidden;min-width:0;display:flex;flex-direction:column}
+.pcard .ph{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--soft)}
+.pcard .phx{width:100%;aspect-ratio:4/3;display:grid;place-items:center}
+.pcard .pb{padding:8px 10px 4px;cursor:pointer;flex:1}
+.pcard .pt{display:flex;gap:6px;align-items:flex-start;justify-content:space-between}
+.pcard .pn{font-size:14px;line-height:1.35;min-width:0;word-break:break-word}
+.pcard .pt .tag{font-size:11px;padding:0 7px;flex:none}
+.pcard .pa{font-size:11.5px;color:var(--muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .pacts{display:flex;gap:6px;padding:4px 10px 10px}
+.pcard .pacts .btn{padding:1px 9px;min-height:26px;font-size:12px}
 .filter{margin:0 0 12px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
 .filter .chip{flex:none}
 
@@ -225,7 +232,7 @@ nav.tabs svg{width:22px;height:22px}
 <div id="toast"></div>
 <script>
 "use strict";
-const VERSION = "202612091057", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
+const VERSION = "202612091125", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
 const KEY = "travel-v1";
 const TABS = ["計畫", "行程", "住宿", "花費", "排期", "清單", "地點", "代辦", "行李"];
 const DEMO = location.hash === "#demo";
@@ -540,17 +547,18 @@ function vPlan(x) {
   days.forEach(d => loadHol(d.slice(0, 4)));
   let h = "";
   if (!items.length && !hotels.length) h += empty("還沒有行程", "按右上角 ✎ 新增行程或住宿");
+  const titles = dayTitles(x);
   days.forEach((d, i) => {
     const its = sortItems(items.filter(it => it.日期 === d));
     const stay = hotels.filter(o => o.入住日 && o.入住日 <= d && (!o.退房日 || d < o.退房日));
     const hol = holOf(d);
-    h += `<div class="day-h"><span class="dayn">Day ${i + 1}</span><span class="dayd">${mdw(d)}</span>${hol && hol.off ? `<span class="tag todo">${esc(hol.name)}</span>` : ""}</div>
+    h += `<div class="day-h" data-act="dayTitle" data-trip="${esc(x.id)}" data-d="${d}"><span class="dayn">Day ${i + 1}</span><span class="dayd">${mdw(d)}</span>${hol && hol.off ? `<span class="tag todo">${esc(hol.name)}</span>` : ""}${titles[d] ? `<span class="dtitle">${esc(titles[d])}</span>` : ""}</div>
       <div class="day" data-date="${d}">${its.map(itemCard).join("")}</div>
       ${stay.map(o => `<div class="stay">🏠 住 ${esc(o.名稱)}</div>`).join("")}`;
   });
   const loose = sortItems(items.filter(it => !days.includes(it.日期)));
   if (loose.length) h += `<div class="day-h"><span class="dayn">未排日期</span></div><div class="day" data-date="">${loose.map(itemCard).join("")}</div>`;
-  if (items.length > 1) h += `<div class="hint-drag">長按行程可以拖曳調整順序</div>`;
+  if (days.length) h += `<div class="hint-drag">點日期可以加每日標題${items.length > 1 ? "・長按行程可以拖曳調整順序" : ""}</div>`;
   if (hotels.length) h += `<h3 class="sec">住宿</h3>` + hotels.map(hotelCard).join("");
   return h;
 }
@@ -691,13 +699,14 @@ function vList(r) {
   const types = PTYPES.filter(t => ps.some(p => p.類型 === t[0]));
   if (types.length > 1) h += `<div class="chips filter">${[["", "全部"]].concat(types.map(t => [t[0], t[1] + " " + t[0]])).map(([v, lb]) => `<button class="chip${f === v ? " on" : ""}" data-act="listFilter" data-f="${v}">${lb}</button>`).join("")}</div>`;
   if (!ps.length) h += empty("清單還是空的", "按下面的按鈕，輸入店名就能從 Google 地圖帶入", colorOf(l.id));
-  h += shown.map(p => {
+  if (shown.length) h += `<div class="pgrid">` + shown.map(p => {
     const em = (PTYPES.find(t => t[0] === p.類型) || ["", "📝"])[1];
-    return `<div class="pcard">${imgTag("地點", p, "ph")}<div class="pb" data-act="editPlace" data-id="${esc(p.id)}">
+    return `<div class="pcard">${p.照片 ? `<img class="ph" src="${esc(p.照片)}" loading="lazy" referrerpolicy="no-referrer" alt="" data-ph="地點|${esc(p.id)}" data-act="editPlace" data-id="${esc(p.id)}">` : `<div class="phx" style="background:var(--${colorOf(p.id)}2)" data-act="editPlace" data-id="${esc(p.id)}">${blob(colorOf(p.id), 44)}</div>`}
+      <div class="pb" data-act="editPlace" data-id="${esc(p.id)}">
       <div class="pt"><span class="pn">${em} ${esc(p.名稱)}</span>${p.類型 ? `<span class="tag">${esc(p.類型)}</span>` : ""}</div>
-      ${p.地址 ? `<div class="pa">${esc(p.地址)}</div>` : ""}${p.備註 ? `<div class="inote">${esc(p.備註)}</div>` : ""}</div>
+      ${p.地址 ? `<div class="pa">${esc(p.地址)}</div>` : ""}</div>
       <div class="pacts">${mapUrl(p) ? `<a class="btn sm" href="${esc(mapUrl(p))}" target="_blank" rel="noopener">開地圖</a>` : ""}<button class="btn sm" data-act="placeToTrip" data-id="${esc(p.id)}">加入行程</button></div></div>`;
-  }).join("");
+  }).join("") + `</div>`;
   h += `<div class="center"><button class="pill" data-act="newPlace" data-list="${esc(l.id)}"><span>新增地點</span><i>＋</i></button></div>`;
   return h;
 }
@@ -1026,6 +1035,33 @@ function placeToTrip(id) {
   else itemForm(null, Object.assign(base, {類型: PTYPE_ITEM[p.類型] || "其他"}));
 }
 
+/* 每日標題：存在「計畫」的「每日標題」欄，JSON {"2027-05-01":"Milos"} */
+function dayTitles(x) { try { const o = JSON.parse(x.每日標題 || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function saveDayTitles(id, o) {
+  const clean = {};
+  Object.keys(o).sort().forEach(k => { const v = String(o[k] || "").trim(); if (v) clean[k] = v; });
+  put("計畫", {id, 每日標題: Object.keys(clean).length ? JSON.stringify(clean) : ""});
+}
+function dayTitleForm(id, d) {
+  const x = byId("計畫", id), t = dayTitles(x), n = tripDays(x).indexOf(d) + 1;
+  openSheet(`Day ${n} ${mdw(d)}`, fld("每日標題", `<input name="title" value="${esc(t[d] || "")}" placeholder="例如：Milos、雅典老城區" enterkeyhint="done">`)
+    + `<div class="hint">留空就不顯示。要一次改好幾天，可以用右上角 ✎ →「編輯每日標題」。</div>`, {
+    onSave: bg => { t[d] = gv(bg, "title"); saveDayTitles(id, t); commit(); },
+  });
+  setTimeout(() => { const i = curSheet && curSheet.querySelector('[name="title"]'); if (i) i.focus(); }, 50);
+}
+function dayTitlesForm(id) {
+  const x = byId("計畫", id), t = dayTitles(x), days = tripDays(x);
+  if (!days.length) { toast("請先設定旅程日期"); return; }
+  openSheet("每日標題", days.map((d, i) => fld(`Day ${i + 1}　${mdw(d)}`, `<input name="t_${d}" value="${esc(t[d] || "")}" placeholder="例如：Milos">`)).join(""), {
+    onSave: bg => {
+      days.forEach(d => { t[d] = gv(bg, "t_" + d); });
+      saveDayTitles(id, t);
+      commit();
+    },
+  });
+}
+
 /* 右上角 ✎：新增與編輯都在這裡 */
 function defaultDay(x) { const t = today(), days = tripDays(x); return days.includes(t) ? t : (days[0] || ""); }
 function tripMenu(id) {
@@ -1036,7 +1072,7 @@ function tripMenu(id) {
   const first = {plan: "newItem", cost: "newExp", todo: "newTodo"}[tab];
   acts.sort((a, b) => (b[0] === first) - (a[0] === first));
   openSheet(x.名稱 || "旅程", `<div class="menu">${acts.map(a => `<button data-m="${a[0]}"><i>${a[1]}</i>${a[2]}</button>`).join("")}<div class="sep"></div>
-    <button data-m="share"><i>🖼️</i>分享行程長圖</button><button data-m="editTrip"><i>✎</i>編輯旅程資訊（名稱、日期、同行者）</button></div>`);
+    <button data-m="titles"><i>🏷️</i>編輯每日標題</button><button data-m="share"><i>🖼️</i>分享行程長圖</button><button data-m="editTrip"><i>✎</i>編輯旅程資訊（名稱、日期、同行者）</button></div>`);
   curSheet.querySelector(".menu").addEventListener("click", e => {
     const b = e.target.closest("[data-m]");
     if (!b) return;
@@ -1047,6 +1083,7 @@ function tripMenu(id) {
     else if (m === "newExp") expForm(null, {計畫id: id});
     else if (m === "newTodo") todoForm(id);
     else if (m === "share") shareImage(id);
+    else if (m === "titles") dayTitlesForm(id);
     else if (m === "editTrip") tripForm(id);
   });
 }
@@ -1115,23 +1152,39 @@ function loadH2C() {
     document.head.appendChild(s);
   }));
 }
-function shotHtml(x) {
+function shotHtml(x, imgs = {}) {
   const days = tripDays(x), items = D("行程").filter(i => i.計畫id === x.id);
   const hotels = D("住宿").filter(h => h.計畫id === x.id);
-  const ppl = people(x);
+  const ppl = people(x), titles = dayTitles(x);
   const row = it => {
     const em = (TYPES.find(t => t[0] === it.類型) || ["", "📝"])[1];
     const sub = [it.交通方式, it.備註].filter(Boolean).join("・");
-    return `<div class="sit"><span class="st">${it.開始時間 ? esc(it.開始時間) + (it.結束時間 ? "–" + esc(it.結束時間) : "") : ""}</span><span class="sn">${em} ${esc(it.名稱)}${sub ? `<small>${esc(sub)}</small>` : ""}</span></div>`;
+    const im = it.照片 && imgs[it.照片];
+    return `<div class="sit"><span class="st">${it.開始時間 ? esc(it.開始時間) + (it.結束時間 ? "–" + esc(it.結束時間) : "") : ""}</span><span class="sn">${em} ${esc(it.名稱)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>${im ? `<img class="sim" src="${im}" alt="">` : ""}</div>`;
   };
   let h = `<div style="display:flex;align-items:center;gap:12px">${blob(colorOf(x.id), 54)}<div><h1>${esc(x.名稱)}</h1><div style="color:var(--ink2);font-size:14px">${rangeTxt(x)}${ppl.length > 1 ? " · " + ppl.map(esc).join("、") : ""}</div></div></div>`;
   days.forEach((d, i) => {
     const its = sortItems(items.filter(it => it.日期 === d));
     const stay = hotels.filter(o => o.入住日 && o.入住日 <= d && (!o.退房日 || d < o.退房日));
-    if (!its.length && !stay.length) return;
-    h += `<div class="sday"><div class="sdh"><span class="dayn">Day ${i + 1}</span><span class="dayd">${mdw(d)}</span></div>${its.map(row).join("")}${stay.map(o => `<div class="stay" style="margin:6px 0 0">🏠 住 ${esc(o.名稱)}</div>`).join("")}</div>`;
+    if (!its.length && !stay.length && !titles[d]) return;
+    h += `<div class="sday"><div class="sdh"><span class="dayn">Day ${i + 1}</span><span class="dayd">${mdw(d)}</span>${titles[d] ? `<span class="dtitle">${esc(titles[d])}</span>` : ""}</div>${its.map(row).join("")}${stay.map(o => `<div class="stay" style="margin:6px 0 0">🏠 住 ${esc(o.名稱)}</div>`).join("")}</div>`;
   });
   return h + `<div class="foot">旅遊計畫 App</div>`;
+}
+/** 先把照片抓成 data URL，html2canvas 就不會碰到跨網域圖片（Google 照片伺服器有開 CORS） */
+async function photoDataUrls(urls) {
+  const out = {};
+  await Promise.all(Array.from(new Set(urls)).map(async u => {
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 8000);
+      const r = await fetch(u, {mode: "cors", signal: ctl.signal});
+      clearTimeout(tm);
+      if (!r.ok) return;
+      const b = await r.blob();
+      out[u] = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(""); fr.readAsDataURL(b); });
+    } catch (e) { /* 抓不到就不放縮圖 */ }
+  }));
+  return out;
 }
 async function shareImage(id) {
   const x = byId("計畫", id);
@@ -1140,10 +1193,12 @@ async function shareImage(id) {
   try {
     await loadH2C();
     if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const imgs = await photoDataUrls(D("行程").filter(i => i.計畫id === id && i.照片).map(i => i.照片));
     box = document.createElement("div");
     box.className = "shot";
-    box.innerHTML = shotHtml(x);
+    box.innerHTML = shotHtml(x, imgs);
     document.body.appendChild(box);
+    await Promise.all($$("img", box).map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
     const scale = Math.max(1, Math.min(3, Math.sqrt(16e6 / (box.offsetWidth * box.offsetHeight))));   // iPhone 畫布上限約 1600 萬像素
     const canvas = await window.html2canvas(box, {scale, backgroundColor: getComputedStyle(document.body).getPropertyValue("--bg").trim() || "#F6F2EA", logging: false});
     const blobImg = await new Promise(r => canvas.toBlob(r, "image/png"));
@@ -1263,6 +1318,7 @@ const ACT = {
   editPlace: d => placeForm(d.id),
   placeToTrip: d => placeToTrip(d.id),
   tripMenu: d => tripMenu(d.id),
+  dayTitle: d => dayTitleForm(d.trip, d.d),
   toggleTodo: (d, el, e) => { if (e.target.closest('[data-act="editTodo"]')) return; const t = byId("代辦", d.id); put("代辦", {id: d.id, 完成: t.完成 ? "" : "1"}); commit(); },
   editTodo: d => todoForm(byId("代辦", d.id).計畫id, d.id),
   togglePack: d => { const r = byId("行李", d.id); put("行李", {id: d.id, 已勾選: r.已勾選 ? "" : "1"}); commit(); },
@@ -1354,7 +1410,7 @@ loadRates();
 function demoData(s) {
   const T = "demo-greece";
   s.data = {
-    計畫: [{id: T, 名稱: "2027.05 希臘", 開始日期: "2027-05-01", 結束日期: "2027-05-08", 同行者: "Denny、媽"},
+    計畫: [{id: T, 名稱: "2027.05 希臘", 開始日期: "2027-05-01", 結束日期: "2027-05-08", 同行者: "Denny、媽", 每日標題: '{"2027-05-01":"Milos","2027-05-02":"Milos 遊船"}'},
       {id: "demo-hk", 名稱: "2026.10 北陸", 開始日期: "2026-10-15", 結束日期: "2026-10-20", 同行者: ""}],
     行程: [
       {id: "i1", 計畫id: T, 日期: "2027-05-01", 開始時間: "01:10", 結束時間: "07:40", 類型: "航班", 名稱: "上海 → 雅典", 交通方式: "直飛", 狀態: "已預訂", 排序: 1},
@@ -1374,7 +1430,8 @@ function demoData(s) {
       .map((r, i) => ({id: "k" + i, 分類: r[0], 名稱: r[1], 已勾選: i < 2 ? "1" : "", 排序: i + 1})),
     清單: [{id: "l1", 名稱: "雅典想吃", 排序: 1}, {id: "l2", 名稱: "東京口袋名單", 排序: 2}],
     地點: [{id: "p1", 清單id: "l1", 類型: "餐廳", 名稱: "Taverna Saita", 地址: "Kidathineon 21, Athina 105 58 希臘", 備註: "朋友推薦的 moussaka"},
-      {id: "p2", 清單id: "l1", 類型: "咖啡", 名稱: "Little Tree Books & Coffee", 地址: "Kavalloti 2, Athina 117 42 希臘"}],
+      {id: "p2", 清單id: "l1", 類型: "咖啡", 名稱: "Little Tree Books & Coffee", 地址: "Kavalloti 2, Athina 117 42 希臘"},
+      {id: "p3", 清單id: "l1", 類型: "景點", 名稱: "Metropolis Roof Garden", 地址: "Mitropoleos 15, Athina 105 57 希臘"}],
   };
   s.queue = []; s.syncUrl = ""; s.pin = "";
   s.rates = {perTWD: {CNY: 0.2022, EUR: 0.0279, USD: 0.0303, JPY: 4.7, KRW: 43}, updated: "Tue, 08 Dec 2026 00:02:31 +0000", at: Date.now()};
