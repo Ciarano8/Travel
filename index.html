@@ -232,7 +232,7 @@ nav.tabs svg{width:22px;height:22px}
 <div id="toast"></div>
 <script>
 "use strict";
-const VERSION = "202612091125", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
+const VERSION = "202612091339", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
 const KEY = "travel-v1";
 const TABS = ["計畫", "行程", "住宿", "花費", "排期", "清單", "地點", "代辦", "行李"];
 const DEMO = location.hash === "#demo";
@@ -1347,7 +1347,7 @@ const ACT = {
       if (isUrl && PWR.length) {                 // 貼網址：直接選第一筆，其他結果留在下面可以換
         await ACT.pwPick({i: "0"});
         const more = PWR.slice(1);
-        if (more.length) $("#pwRes").innerHTML = `<div class="hint">不是這個？</div>` + more.map((p, i) => `<button type="button" class="res" data-act="pwPick" data-i="${i + 1}"><b>${esc(p.name)}</b><small>${esc([p.kind, p.address].filter(Boolean).join(" · "))}</small></button>`).join("");
+        if (more.length) $("#pwRes").insertAdjacentHTML("beforeend", `<div class="hint">不是這個？</div>` + more.map((p, i) => `<button type="button" class="res" data-act="pwPick" data-i="${i + 1}"><b>${esc(p.name)}</b><small>${esc([p.kind, p.address].filter(Boolean).join(" · "))}</small></button>`).join(""));
         return;
       }
       res.innerHTML = PWR.length ? PWR.map((p, i) => `<button type="button" class="res" data-act="pwPick" data-i="${i}"><b>${esc(p.name)}</b><small>${esc([p.kind, p.address].filter(Boolean).join(" · "))}</small></button>`).join("")
@@ -1360,13 +1360,19 @@ const ACT = {
   pwPick: async d => {
     const p = PWR[+d.i];
     if (!p) return;
-    PW = {placeId: p.placeId, 地址: p.address, 地圖連結: p.mapsUri, 照片: "", 緯度: p.lat, 經度: p.lng, idx: 0};
+    PW = {placeId: p.placeId || "", 地址: p.address || "", 地圖連結: p.mapsUri || "", 照片: "", 緯度: p.lat, 經度: p.lng, idx: 0};
     const nameIn = curSheet && curSheet.querySelector('[name="名稱"]');
     if (nameIn) nameIn.value = p.name;
     pwRefresh();
-    if (p.photoCount) {
-      try { const j = await api({action: "photo", placeId: p.placeId, index: 0}); PW.照片 = j.photoUri || ""; pwRefresh(); } catch (e) { toast("照片載入失敗"); }
-    }
+    const status = msg => { const r = $("#pwRes"); if (r) r.innerHTML = msg ? `<div class="hint">${msg}</div>` : ""; };
+    if (!p.placeId) { status(`<span class="neg">搜尋結果沒有 placeId（Apps Script 回傳異常）</span>`); return; }
+    if (!p.photoCount) { status("Google 上這個地點沒有照片"); return; }
+    status("照片載入中…");
+    try {
+      const j = await api({action: "photo", placeId: p.placeId, index: 0});
+      if (!j.photoUri) { status(`<span class="neg">沒有拿到照片網址（count=${esc(j.count)}）</span>`); return; }
+      PW.照片 = j.photoUri; pwRefresh();
+    } catch (e) { status(`<span class="neg">照片載入失敗：${esc(e.message)}</span>`); }
   },
   pwPhoto: async () => {
     if (!PW.placeId) return;
