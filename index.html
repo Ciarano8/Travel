@@ -234,7 +234,7 @@ nav.tabs svg{width:22px;height:22px}
 <div id="toast"></div>
 <script>
 "use strict";
-const VERSION = "202612091343", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
+const VERSION = "202612111337", DEFAULT_URL = "https://script.google.com/macros/s/AKfycbyxrqNldKDNdWzsLX5MnuyRyigc_WIgqYTAwP-Xlmc3y1d2pFzwzbni140jTlFxGTYtog/exec";
 const KEY = "travel-v1";
 const TABS = ["計畫", "行程", "住宿", "花費", "排期", "清單", "地點", "代辦", "行李"];
 const DEMO = location.hash === "#demo";
@@ -706,7 +706,7 @@ function vList(r) {
     return `<div class="pcard">${p.照片 ? `<img class="ph" src="${esc(p.照片)}" loading="lazy" referrerpolicy="no-referrer" alt="" data-ph="地點|${esc(p.id)}" data-act="editPlace" data-id="${esc(p.id)}">` : `<div class="phx" style="background:var(--${colorOf(p.id)}2)" data-act="editPlace" data-id="${esc(p.id)}">${blob(colorOf(p.id), 44)}</div>`}
       <div class="pb" data-act="editPlace" data-id="${esc(p.id)}">
       <div class="pt"><span class="pn">${em} ${esc(p.名稱)}</span>${p.類型 ? `<span class="tag">${esc(p.類型)}</span>` : ""}</div>
-      ${p.地址 ? `<div class="pa">${esc(p.地址)}</div>` : ""}</div>
+      <div class="pa">${p.備註 ? esc(p.備註) : "&nbsp;"}</div></div>
       <div class="pacts">${mapUrl(p) ? `<a class="btn sm" href="${esc(mapUrl(p))}" target="_blank" rel="noopener">開地圖</a>` : ""}<button class="btn sm" data-act="placeToTrip" data-id="${esc(p.id)}">加入行程</button></div></div>`;
   }).join("") + `</div>`;
   h += `<div class="center"><button class="pill" data-act="newPlace" data-list="${esc(l.id)}"><span>新增地點</span><i>＋</i></button></div>`;
